@@ -11,7 +11,7 @@ services:
   proxy:
     container_name: ollama-proxy
     image: mitmproxy/mitmproxy
-    entrypoint: ["mitmdump"]
+    entrypoint: [ "mitmdump" ]
     command:
       - --mode
       - reverse:http://ollama:11434
@@ -23,3 +23,7 @@ services:
       - "4"
     ports:
       - 11434:8080
+
+  a2a-inspector:
+    image: ghcr.io/a2aproject/a2a-inspector
+    network_mode: host

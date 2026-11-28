@@ -40,3 +40,7 @@ Start client:
 cd Client
 dotnet run
 ```
+
+Read more:
+
+- [A2A Inspector](https://github.com/a2aproject/a2a-inspector)

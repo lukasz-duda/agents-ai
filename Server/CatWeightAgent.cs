@@ -86,6 +86,6 @@ public class CatWeightAgent(ICatWeightCalculator catWeightCalculator) : IAgentHa
             }
         }
 
-        await responder.ReplyAsync("ok", cancellationToken);
+        await responder.ReplyAsync("ok", cancellationToken: cancellationToken);
     }
 }
