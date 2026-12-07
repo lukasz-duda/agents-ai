@@ -46,9 +46,7 @@ public static class CatWeightAgentSetup
     }
 }
 
-#pragma warning disable CS9113 // Parameter is unread.
 public class CatWeightAgent(ICatWeightCalculator catWeightCalculator) : IAgentHandler
-#pragma warning restore CS9113 // Parameter is unread.
 {
     public static AgentCard Card(string url) => new()
     {
@@ -79,13 +77,12 @@ public class CatWeightAgent(ICatWeightCalculator catWeightCalculator) : IAgentHa
 
         if (context.UserText != null)
         {
-            Plan? plan = await catWeightCalculator.CreatePlan(context.UserText, cancellationToken);
-            foreach (CatWeight.Action action in plan?.Actions ?? [])
-            {
-                string result = await catWeightCalculator.ExecuteAction(action, cancellationToken);
-            }
+            string result = await catWeightCalculator.ExecuteTask(context.UserText, cancellationToken);
+            await responder.ReplyAsync(result, cancellationToken: cancellationToken);
         }
-
-        await responder.ReplyAsync("ok", cancellationToken: cancellationToken);
+        else
+        {
+            await responder.ReplyAsync("No user text provided.", cancellationToken: cancellationToken);
+        }
     }
 }

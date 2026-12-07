@@ -5,7 +5,7 @@ namespace CatWeight;
 public static class CatAverageWeight
 {
     [Description("Gets the cat average weight by species.")]
-    public static string ByWeight(
+    public static string GetCatAverageWeight(
         [Description("The cat species")] string catSpecies)
     {
         switch (catSpecies)

@@ -4,88 +4,109 @@ namespace CatWeight;
 
 public interface ICatWeightCalculator
 {
-    Task<Plan?> CreatePlan(string taskDescription, CancellationToken cancellationToken = default);
-
-    Task<string> ExecuteAction(Action action, CancellationToken cancellationToken = default);
+  Task<string> ExecuteTask(string task, CancellationToken cancellationToken = default);
 }
 
 public class CatWeightCalculator(IChatClient chatClient) : ICatWeightCalculator
 {
-    public async Task<string> SayHello(CancellationToken cancellationToken = default)
-    {
-        ChatMessage chatMessage = new(ChatRole.User, "Hello");
-        ChatResponse response = await chatClient.GetResponseAsync(
-            [chatMessage],
-            cancellationToken: cancellationToken);
+  public async Task<string> ExecuteTask(string task, CancellationToken cancellationToken = default)
+  {
+    TaskState taskState = new(task, PreviousActions: []);
+    Plan? plan = await CreatePlan(taskState, cancellationToken);
 
-        return response.Text;
+    while (plan?.NextAction is not null)
+    {
+      string actionResult = await ExecuteAction(new ExecuteActionRequest(plan.NextAction, taskState.PreviousActions), cancellationToken);
+      taskState = new TaskState(task, taskState.PreviousActions.Append(new ExecutedAction(plan.NextAction, actionResult)).ToArray());
+      plan = await CreatePlan(taskState, cancellationToken);
     }
 
-    public async Task<string> GetAverageWeight(string catSpecies, CancellationToken cancellationToken = default)
-    {
-        ChatMessage chatMessage = new(ChatRole.User, $"What is the average weight of {catSpecies}?");
-        ChatResponse response = await chatClient.GetResponseAsync(
-            [chatMessage],
-            options: new ChatOptions
-            {
-                Tools = [AIFunctionFactory.Create(CatAverageWeight.ByWeight)]
-            },
-            cancellationToken: cancellationToken);
+    return plan?.TaskResult ?? string.Empty;
+  }
 
-        return response.Text;
-    }
+  private static readonly AITool[] _tools =
+  [
+      AIFunctionFactory.Create(CatAverageWeight.GetCatAverageWeight),
+        AIFunctionFactory.Create(Calculator.Divide),
+        AIFunctionFactory.Create(Calculator.Multiply),
+        AIFunctionFactory.Create(Calculator.Sum)
+  ];
 
-    private const string availableActions = @"Available actions and required arguments:
-- get_avg_weight(species): Request for an average weight for a given cat species.
-- divide(numerator, denominator): Divide two values.
-- multiply(factor_a, factor_b): Multiply two values.
-- sum(value_a, value_b): Add values together.";
+  private const string availableActions = @"Available actions:
+1. GetCatAverageWeight: Get average weight of a cat breed. Arguments: breed name
+2. Divide: Divide two numbers. Arguments: number1, number2
+3. Multiply: Multiply two numbers. Arguments: number1, number2
+4. Sum: Sum two numbers. Arguments: number1, number2";
 
-    public async Task<Plan?> CreatePlan(string taskDescription, CancellationToken cancellationToken = default)
-    {
-        ChatMessage systemPrompt = new(ChatRole.System, @"Plan the first steps to start with to resolve the user's problem. The actions will be executed and we will continue in next iteration.
+  public async Task<Plan?> CreatePlan(TaskState taskState, CancellationToken cancellationToken = default)
+  {
+    ChatMessage systemPrompt = new(ChatRole.System, @$"Look at the task and the previous actions that have been executed. Plan the next step to start with to resolve the user's problem. The actions will be executed and we will continue in next iteration.
 
-" + availableActions + @"
+{availableActions}
 
-Return the response in valid JSON format only, using this exact structure:
+Task description: {taskState.Task}
 
-{
-  ""actions"": [
-    {
-      ""name"": ""get_avg_weight"",
-      ""comment"": ""Get average weight of Siamese cat""
-    },
-    { 
-      ""name"": ""divide"", 
-      ""comment"": ""Divide maximum load by Siamese cat weight"" 
-    }
-  ]
-}");
-        ChatMessage userMessage = new(ChatRole.User, taskDescription);
-        ChatResponse<Plan> response = await chatClient.GetResponseAsync<Plan>(
-            [systemPrompt, userMessage],
-            cancellationToken: cancellationToken);
-        return response.Result;
-    }
+Previously executed actions and their results:
+{string.Join(Environment.NewLine, taskState.PreviousActions.Select(a => $"""{a.Action.Name}({a.Action.Arguments}) => {a.ActionResult}"""))}
 
-    public async Task<string> ExecuteAction(Action action, CancellationToken cancellationToken = default)
-    {
-        ChatMessage systemMessage = new ChatMessage(ChatRole.System, @"For the given action in plan find the matching tool and return the restult.
-" + availableActions);
-        ChatMessage chatMessage = new(ChatRole.User, $@"Requested action name: ${action.Name}
-Comment: ${action.Comment}");
-        ChatResponse response = await chatClient.GetResponseAsync(
-            [chatMessage],
-            options: new ChatOptions
-            {
-                Tools = [AIFunctionFactory.Create(CatAverageWeight.ByWeight)]
-            },
-            cancellationToken: cancellationToken);
+Return the response in valid JSON format only.
 
-        return response.Text;
-    }
+Example of completed task JSON response:
+{{
+  ""NextAction"": null,
+  ""TaskResult"": ""50""
+}}
+
+Example of planned action JSON response:
+{{
+  ""NextAction"": {{
+    ""Name"": ""GetCatAverageWeight"",
+    ""Arguments"": ""Siamese cat""
+  }},
+  ""TaskResult"": null
+}}
+
+Example of action that uses the result of previous action JSON response:
+{{
+  ""NextAction"": {{
+    ""Name"": ""Divide"",
+    ""Arguments"": ""100, Siamese cat average weight""
+  }},
+  ""TaskResult"": null
+}}");
+
+    ChatMessage userMessage = new(ChatRole.User, taskState.Task);
+    ChatResponse<Plan> response = await chatClient.GetResponseAsync<Plan>(
+        [systemPrompt, userMessage],
+        cancellationToken: cancellationToken);
+    return response.Result;
+  }
+
+  public async Task<string>
+  ExecuteAction(ExecuteActionRequest request, CancellationToken cancellationToken = default)
+  {
+    ChatMessage systemMessage = new(ChatRole.System, @$"Execute the requested action and return the result only.
+If you need to use the result of a previous action, you can use the following: {request.PreviousActions.Select(a => $"""{a.Action.Name}({a.Action.Arguments}) => {a.ActionResult}""").FirstOrDefault()}.
+
+{availableActions}
+
+Requested action: {request.Action.Name}({request.Action.Arguments})");
+    ChatResponse response = await chatClient.GetResponseAsync(
+        [systemMessage],
+        options: new ChatOptions
+        { Tools = _tools },
+        cancellationToken: cancellationToken);
+
+    return response.Text;
+  }
 }
 
-public record Plan(Action[] Actions);
+public record TaskState(string Task, ExecutedAction[] PreviousActions);
 
-public record Action(string Name, string Comment);
+public record Plan(Action? NextAction, string? TaskResult);
+
+public record Action(string Name, string Arguments);
+
+public record ExecuteActionRequest(Action Action, ExecutedAction[] PreviousActions);
+
+public record ExecutedAction(Action Action, string ActionResult);

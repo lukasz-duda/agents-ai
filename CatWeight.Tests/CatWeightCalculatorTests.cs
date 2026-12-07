@@ -4,8 +4,8 @@ namespace CatWeight.Tests;
 
 public class CatWeightCalculatorTests
 {
-    private IChatClient _chatClient;
-    private CatWeightCalculator _sut;
+    private readonly IChatClient _chatClient;
+    private readonly CatWeightCalculator _sut;
 
     public CatWeightCalculatorTests()
     {
@@ -14,38 +14,68 @@ public class CatWeightCalculatorTests
     }
 
     [Fact]
-    public async Task UsesModel()
+    public async Task CreatePlan_TaskNotCompleted_ReturnsNextPlannedAction()
     {
-        string response = await _sut.SayHello();
-        Assert.Contains("hello", response, StringComparison.OrdinalIgnoreCase);
-        Assert.True(response.Length > 5);
-    }
+        TaskState taskState = new("What is the weight of 2 leopards?", PreviousActions: []);
 
-    [Theory]
-    [InlineData("European cat", "5 kg")]
-    [InlineData("leopard", "50 kg")]
-    public async Task UsesTool(string catSpecies, string expectedAverageWeight)
-    {
-        string response = await _sut.GetAverageWeight(catSpecies);
-        Assert.Contains(expectedAverageWeight, response, StringComparison.OrdinalIgnoreCase);
+        Plan? plan = await _sut.CreatePlan(taskState);
+        Assert.NotNull(plan);
+        Assert.NotNull(plan.NextAction);
+        Assert.NotEmpty(plan.NextAction.Name);
+        Assert.NotEmpty(plan.NextAction.Arguments);
+        Assert.Null(plan.TaskResult);
     }
 
     [Fact]
-    public async Task CreatePlan_ReturnsPlannedSteps()
+    public async Task CreatePlan_TaskCompleted_ReturnsTaskResult()
     {
-        Plan? plan = await _sut.CreatePlan("I have 3 leopards and 5 European cats. How many of them can fit in a vehicle with a 100 kg payload capacity?");
+        TaskState taskState = new("What is the weight of 2 leopards?",
+            PreviousActions:
+            [
+                new ExecutedAction(new Action("GetCatAverageWeight", "leopard"), "50"),
+                new ExecutedAction(new Action("Multiply", "2, leopard avg weight"), "100")
+            ]);
+
+        Plan? plan = await _sut.CreatePlan(taskState);
         Assert.NotNull(plan);
-        Assert.NotEmpty(plan.Actions);
-        var firstAction = plan.Actions[0];
-        Assert.NotEmpty(firstAction.Name);
-        Assert.NotEmpty(firstAction.Comment);
+        Assert.Null(plan.NextAction);
+        Assert.NotNull(plan.TaskResult);
+        Assert.NotEmpty(plan.TaskResult);
+        Assert.Contains("100", plan.TaskResult);
     }
 
     [Fact]
     public async Task ExecuteAction_ReturnsResult()
     {
-        Action action = new("get_avg_weight", "Get average weight of leopard");
-        string result = await _sut.ExecuteAction(action);
+        Action action = new("GetCatAverageWeight", "leopard");
+        ExecuteActionRequest request = new(action, PreviousActions: []);
+
+        string result = await _sut.ExecuteAction(request);
+
         Assert.Contains("50", result);
+    }
+
+    [Fact]
+    public async Task ExecuteAction_PreviousActions_UsesPreviousActionResults()
+    {
+        Action action = new("Multiply", "2, leopard avg weight");
+        ExecuteActionRequest request = new(action,
+            PreviousActions:
+            [
+                new ExecutedAction(new Action("GetCatAverageWeight", "leopard"), "50")
+            ]);
+
+        string result = await _sut.ExecuteAction(request);
+
+        Assert.NotEmpty(result);
+        Assert.Contains("100", result);
+    }
+
+    [Fact]
+    public async Task ExecuteTask_ReturnsTaskResult()
+    {
+        string result = await _sut.ExecuteTask("What is the weight of 2 leopards?", CancellationToken.None);
+        Assert.NotEmpty(result);
+        Assert.Contains("100", result);
     }
 }
