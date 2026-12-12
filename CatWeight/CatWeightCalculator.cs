@@ -9,7 +9,7 @@ public interface ICatWeightCalculator
 
 public class CatWeightCalculator(IChatClient chatClient) : ICatWeightCalculator
 {
-  public async Task<string> ExecuteTask(string task, CancellationToken cancellationToken = default)
+  public virtual async Task<string> ExecuteTask(string task, CancellationToken cancellationToken = default)
   {
     TaskState taskState = new(task, PreviousActions: []);
     Plan? plan = await CreatePlan(taskState, cancellationToken);
@@ -38,7 +38,7 @@ public class CatWeightCalculator(IChatClient chatClient) : ICatWeightCalculator
 3. Multiply: Multiply two numbers. Arguments: number1, number2
 4. Sum: Sum two numbers. Arguments: number1, number2";
 
-  public async Task<Plan?> CreatePlan(TaskState taskState, CancellationToken cancellationToken = default)
+  public virtual async Task<Plan?> CreatePlan(TaskState taskState, CancellationToken cancellationToken = default)
   {
     ChatMessage systemPrompt = new(ChatRole.System, @$"Look at the task and the previous actions that have been executed. Plan the next step to start with to resolve the user's problem. The actions will be executed and we will continue in next iteration.
 
@@ -82,7 +82,7 @@ Example of action that uses the result of previous action JSON response:
     return response.Result;
   }
 
-  public async Task<string>
+  public virtual async Task<string>
   ExecuteAction(ExecuteActionRequest request, CancellationToken cancellationToken = default)
   {
     ChatMessage systemMessage = new(ChatRole.System, @$"Execute the requested action and return the result only.

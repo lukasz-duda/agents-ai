@@ -1,36 +1,16 @@
 using A2A;
 using A2A.AspNetCore;
-using Microsoft.Extensions.AI;
-using OllamaSharp;
 using CatWeight;
+using Tracing;
 
 
 namespace Server;
-
-// https://thecompoundingcuriosity.substack.com/p/agentic-ai-part-1-simple-react-agent
 
 public static class CatWeightAgentSetup
 {
     public static IServiceCollection AddCatWeightAgent(this IServiceCollection services)
     {
-        services.AddSingleton<ICatWeightCalculator, CatWeightCalculator>();
-        services.AddSingleton(serviceProvider =>
-        {
-            var uri = new Uri("http://localhost:11434");
-            var client = new OllamaApiClient(uri)
-            {
-                SelectedModel = "gemma4:e4b"
-            };
-
-
-            IChatClient chatClient = client;
-
-            return chatClient
-                .AsBuilder()
-                .UseFunctionInvocation()
-                .Build(); ;
-        });
-
+        services.AddSingleton<ICatWeightCalculator, LangfuseCatWeightCalculator>();
         services.AddA2AAgent<CatWeightAgent>(CatWeightAgent.Card("http://localhost:5000/cat-weight"));
         return services;
     }

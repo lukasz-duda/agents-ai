@@ -15,6 +15,23 @@ Start Ollama:
 docker compose up -d
 ```
 
+Start self-hosted Langfuse:
+
+```bash
+docker compose --profile langfuse up -d
+```
+
+The bundled ClickHouse runs as a single node, so Langfuse cluster mode is disabled and ZooKeeper is not required.
+
+Open [http://localhost:3000](http://localhost:3000), create an account and project, then configure the project's secret key and project ID before starting the server:
+
+```bash
+export Langfuse__SecretKey=sk-lf-your-secret-key
+export Langfuse__ProjectId=your-project-id
+```
+
+The server exports task, planned-action, and action-execution spans to Langfuse over OTLP/HTTP. The exporter is disabled unless both values are configured. The Compose profile uses development credentials; replace them before using this setup beyond local development.
+
 Pull models:
 
 ```bash

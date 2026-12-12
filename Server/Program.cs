@@ -1,8 +1,12 @@
 using Server;
+using Tracing;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddCatWeightAgent();
+var services = builder.Services;
+services.AddLangfuseTracing(builder.Configuration);
+services.AddLangfuseChatClient();
+services.AddCatWeightAgent();
 
 var app = builder.Build();
 

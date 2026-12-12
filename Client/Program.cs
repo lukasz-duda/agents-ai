@@ -3,7 +3,8 @@
 var cardResolver = new A2ACardResolver(new Uri("http://localhost:5000/"));
 var agentCard = await cardResolver.GetAgentCardAsync();
 
-var client = new A2AClient(new Uri(agentCard.SupportedInterfaces[0].Url));
+using var httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+var client = new A2AClient(new Uri(agentCard.SupportedInterfaces[0].Url), httpClient);
 
 var response = await client.SendMessageAsync(new SendMessageRequest
 {
