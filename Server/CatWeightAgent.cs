@@ -13,7 +13,7 @@ public static class CatWeightAgentSetup
 {
     public static IServiceCollection AddCatWeightAgent(this IServiceCollection services)
     {
-        services.AddSingleton<ICatWeightCalculator, CatWeightCalculator>();
+        services.AddSingleton<ICatWeightCalculator, LoggingCatWeightCalculator>();
         services.AddSingleton(serviceProvider =>
         {
             var uri = new Uri("http://localhost:11434");
